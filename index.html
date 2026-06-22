@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ben's Midnight Drone Delivery</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #0a0a1a;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #fff;
+      overflow: hidden;
+      min-height: 100vh;
+    }
+    .hidden { display: none !important; }
+
+    /* ===== MAIN MENU ===== */
+    #mainMenu {
+      position: fixed; inset: 0; z-index: 100;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: linear-gradient(180deg, #0a0a2e 0%, #1a1a4e 40%, #0f3460 100%);
+    }
+    .menu-bg { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+    .star { position: absolute; width: 3px; height: 3px; background: #fff; border-radius: 50%; animation: twinkle 2s infinite alternate; }
+    @keyframes twinkle { from { opacity: 0.3; } to { opacity: 1; } }
+    .cloud { position: absolute; background: rgba(255,255,255,0.08); border-radius: 50px; animation: floatCloud 20s linear infinite; }
+    @keyframes floatCloud { from { transform: translateX(-120px); } to { transform: translateX(calc(100vw + 120px)); } }
+    .menu-drone { position: absolute; font-size: 2rem; animation: flyDrone 12s linear infinite; }
+    @keyframes flyDrone { 0% { left: -60px; top: 20%; } 50% { top: 35%; } 100% { left: 110%; top: 25%; } }
+    .menu-pizza { position: absolute; font-size: 1.5rem; animation: floatPizza 6s ease-in-out infinite; }
+    @keyframes floatPizza { 0%,100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-20px) rotate(15deg); } }
+    .menu-light { position: absolute; width: 8px; height: 8px; border-radius: 50%; animation: blink 1.5s infinite; }
+    @keyframes blink { 0%,100% { opacity: 1; box-shadow: 0 0 10px currentColor; } 50% { opacity: 0.2; } }
+    .menu-content { position: relative; z-index: 2; text-align: center; padding: 20px; max-width: 520px; }
+    .menu-title { font-size: clamp(1.6rem, 4vw, 2.4rem); color: #ffd93d; text-shadow: 3px 3px 6px rgba(0,0,0,0.6); margin-bottom: 4px; }
+    .menu-sub { color: #aaa; font-size: 0.95rem; margin-bottom: 4px; }
+    .menu-author { color: #666; font-size: 0.75rem; margin-bottom: 20px; }
+    .menu-btn {
+      display: block; width: 100%; max-width: 280px; margin: 6px auto;
+      padding: 12px 20px; font-size: 1rem; font-weight: 600; border: none; border-radius: 10px;
+      cursor: pointer; background: linear-gradient(180deg, #ffd93d, #e8a020);
+      color: #1a1a2e; transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .menu-btn:hover { transform: scale(1.04); box-shadow: 0 4px 20px rgba(255,217,61,0.45); }
+    .menu-btn.secondary { background: linear-gradient(180deg, #3a4a6b, #2a3a5b); color: #fff; }
+    .menu-btn.danger { background: linear-gradient(180deg, #e74c3c, #c0392b); color: #fff; }
+
+    /* ===== GAME SCREEN ===== */
+    #gameScreen { display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 8px; }
+    #gameScreen h1 { font-size: clamp(1rem, 2.5vw, 1.6rem); color: #ffd93d; margin: 8px 0 2px; }
+    #gameScreen .subtitle { font-size: 0.8rem; color: #888; margin-bottom: 6px; }
+    #gameContainer { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; align-items: flex-start; max-width: 1400px; width: 100%; }
+    #canvasWrapper { position: relative; border: 4px solid #ffd93d; border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.4); overflow: hidden; }
+    #gameCanvas { display: block; background: #2d5016; }
+    #iotDashboard {
+      background: linear-gradient(180deg, #0d1117, #161b22); border: 2px solid #30363d;
+      border-radius: 12px; padding: 14px; min-width: 260px; max-width: 300px;
+      font-family: Consolas, Courier New, monospace; font-size: 0.78rem;
+    }
+    #iotDashboard h2 { font-size: 0.85rem; color: #58a6ff; border-bottom: 1px solid #30363d; padding-bottom: 6px; margin-bottom: 10px; }
+    .dash-row { display: flex; justify-content: space-between; margin-bottom: 6px; }
+    .dash-label { color: #8b949e; }
+    .dash-value { color: #c9d1d9; font-weight: bold; }
+    .dash-value.good { color: #3fb950; }
+    .dash-value.warn { color: #d29922; }
+    .dash-value.bad { color: #f85149; }
+    .battery-bar { height: 7px; background: #21262d; border-radius: 4px; overflow: hidden; margin: 4px 0 8px; }
+    .battery-fill { height: 100%; background: linear-gradient(90deg, #f85149, #3fb950); transition: width 0.3s; }
+    .gps-block { background: #21262d; padding: 8px; border-radius: 6px; margin: 6px 0; font-size: 0.72rem; }
+    .controls-hint { margin-top: 10px; padding-top: 10px; border-top: 1px solid #30363d; color: #8b949e; font-size: 0.68rem; line-height: 1.5; }
+
+    /* ===== MODALS ===== */
+    #modalOverlay {
+      position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,0.88);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-panel {
+      background: linear-gradient(180deg, #1a1a3e, #0d1117); border: 2px solid #30363d;
+      border-radius: 16px; padding: 24px; max-width: 560px; width: 100%; max-height: 90vh; overflow-y: auto;
+    }
+    .modal-panel h2 { color: #ffd93d; margin-bottom: 12px; font-size: 1.4rem; }
+    .modal-panel h3 { color: #58a6ff; margin: 12px 0 6px; font-size: 0.95rem; }
+    .modal-panel p, .modal-panel li { color: #ccc; font-size: 0.9rem; line-height: 1.6; margin-bottom: 6px; }
+    .modal-panel ul { padding-left: 20px; }
+    .diff-card {
+      background: #21262d; border: 2px solid #30363d; border-radius: 10px; padding: 12px;
+      margin-bottom: 8px; cursor: pointer; transition: border-color 0.2s;
+    }
+    .diff-card:hover, .diff-card.selected { border-color: #ffd93d; }
+    .diff-card h4 { color: #ffd93d; margin-bottom: 4px; }
+    .diff-card span { color: #8b949e; font-size: 0.8rem; }
+    .modal-btn {
+      margin-top: 12px; padding: 10px 24px; font-size: 1rem; font-weight: bold;
+      border: none; border-radius: 8px; cursor: pointer;
+      background: linear-gradient(180deg, #ffd93d, #e8a020); color: #1a1a2e;
+    }
+    .modal-btn.secondary { background: #30363d; color: #fff; }
+    .score-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; margin-top: 8px; }
+    .score-table th, .score-table td { padding: 6px 8px; border-bottom: 1px solid #30363d; text-align: left; }
+    .score-table th { color: #58a6ff; }
+    .ach-item { display: flex; align-items: center; gap: 10px; padding: 8px; background: #21262d; border-radius: 8px; margin-bottom: 6px; }
+    .ach-item.locked { opacity: 0.5; }
+    .ach-icon { font-size: 1.5rem; }
+    .edu-box { background: #21262d; border-left: 3px solid #58a6ff; padding: 10px 12px; margin: 8px 0; border-radius: 0 8px 8px 0; }
+    .edu-box strong { color: #58a6ff; }
+    .end-stats { background: #21262d; padding: 12px; border-radius: 8px; margin: 10px 0; font-size: 0.85rem; }
+    .end-stats div { margin-bottom: 4px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; }
+    .overlay-btn { padding: 10px 20px; font-size: 0.95rem; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; background: linear-gradient(180deg, #ffd93d, #e8a020); color: #1a1a2e; }
+    .overlay-btn.secondary { background: #30363d; color: #fff; }
+    #gameOverlay { position: absolute; inset: 0; background: rgba(0,0,0,0.92); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; z-index: 10; text-align: center; padding: 16px; overflow-y: auto; }
+    #gameOverlay.hidden { display: none; }
+    .shake { animation: shake 0.4s; }
+    @keyframes shake { 0%,100% { transform: translate(0,0); } 25% { transform: translate(-6px,4px); } 75% { transform: translate(6px,-4px); } }
+  </style>
+</head>
+<body>
+  <!-- ===== MAIN MENU ===== -->
+  <div id="mainMenu">
+    <div class="menu-bg" id="menuBg"></div>
+    <div class="menu-content">
+      <div class="menu-title">🚁 Ben's Midnight Drone Delivery</div>
+      <div class="menu-sub">Can you outsmart the Wife Boss and deliver Ben's midnight supper?</div>
+      <div class="menu-author">Created by Dave Tng · Version 1.0 · Topic: Internet of Things (IoT)</div>
+      <button class="menu-btn" id="btnStart">▶ Start Game</button>
+      <button class="menu-btn secondary" id="btnDifficulty">⚙ Difficulty</button>
+      <button class="menu-btn secondary" id="btnHowTo">📖 How To Play</button>
+      <button class="menu-btn secondary" id="btnHighScores">🏆 High Scores</button>
+      <button class="menu-btn secondary" id="btnAchievements">🏅 Achievements</button>
+      <button class="menu-btn secondary" id="btnStatistics">📊 Statistics</button>
+      <button class="menu-btn secondary" id="btnAbout">ℹ About</button>
+      <button class="menu-btn danger" id="btnExit">Exit</button>
+    </div>
+  </div>
+
+  <!-- ===== GAME SCREEN ===== -->
+  <div id="gameScreen" class="hidden">
+    <h1>🚁 Ben's Midnight Drone Delivery</h1>
+    <p class="subtitle">Deliver the midnight snacks before the Wife Boss destroys the drone!</p>
+    <div id="gameContainer">
+      <div id="canvasWrapper">
+        <canvas id="gameCanvas" width="900" height="600"></canvas>
+        <div id="gameOverlay" class="hidden"></div>
+      </div>
+      <div id="iotDashboard">
+        <h2>📡 IoT DRONE DASHBOARD</h2>
+        <div class="dash-row"><span class="dash-label">Battery</span><span class="dash-value good" id="dashBattery">100%</span></div>
+        <div class="battery-bar"><div class="battery-fill" id="batteryBar" style="width:100%"></div></div>
+        <div class="dash-row"><span class="dash-label">Battery Health</span><span class="dash-value good" id="dashBatteryHealth">Optimal</span></div>
+        <div class="dash-row"><span class="dash-label">Lives</span><span class="dash-value" id="dashLives">❤️❤️❤️</span></div>
+        <div class="dash-row"><span class="dash-label">Difficulty</span><span class="dash-value" id="dashDiff">Normal</span></div>
+        <div class="dash-row"><span class="dash-label">Score</span><span class="dash-value" id="dashScore">0</span></div>
+        <div class="dash-row"><span class="dash-label">Mission Time</span><span class="dash-value" id="dashTime">04:00</span></div>
+        <div class="gps-block">
+          <div class="dash-label">GPS</div>
+          <div>X: <span id="dashGpsX">0</span> &nbsp; Y: <span id="dashGpsY">0</span></div>
+          <div style="margin-top:4px">Altitude: <span id="dashAlt">18</span>m</div>
+        </div>
+        <div class="dash-row"><span class="dash-label">Speed</span><span class="dash-value" id="dashSpeed">0 km/h</span></div>
+        <div class="dash-row"><span class="dash-label">Signal</span><span class="dash-value good" id="dashSignal">Excellent</span></div>
+        <div class="dash-row"><span class="dash-label">Camera AI</span><span class="dash-value" id="dashCamera">Scanning...</span></div>
+        <div class="dash-row"><span class="dash-label">Obstacle Sensor</span><span class="dash-value" id="dashObstacle">Clear</span></div>
+        <div class="dash-row"><span class="dash-label">Nearest Threat</span><span class="dash-value" id="dashThreat">None</span></div>
+        <div class="dash-row"><span class="dash-label">Mission Status</span><span class="dash-value" id="dashMission">Deliver Pizza</span></div>
+        <div class="dash-row"><span class="dash-label">Weather</span><span class="dash-value" id="dashWeather">Clear</span></div>
+        <div class="controls-hint">⬆⬇⬅➡ Move &nbsp;|&nbsp; SPACE Boost<br>Collect power-ups &amp; deliver to Ben!</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== MODAL OVERLAY ===== -->
+  <div id="modalOverlay" class="hidden">
+    <div class="modal-panel" id="modalPanel"></div>
+  </div>
+
+  <script>
+/* ============================================================
+   BEN'S MIDNIGHT DRONE DELIVERY - Version 1.0
+   Created by Dave Tng | Topic: Internet of Things (IoT)
+   Single-file HTML5 game for educational use
+   ============================================================ */
+
+// ============================================================
+// GAME SETTINGS - Difficulty presets
+// ============================================================
+const DIFFICULTIES = {
+  easy:      { id:'easy',      name:'Easy',      emoji:'😊', battery:100, lives:5, missionTime:300, wifeSpeed:55,  throwRate:5, obstacleCount:0, batteryDrain:1.0, projectileSpeed:160, wifeAccel:false },
+  normal:    { id:'normal',    name:'Normal',    emoji:'😎', battery:80,  lives:3, missionTime:240, wifeSpeed:85,  throwRate:3, obstacleCount:1, batteryDrain:1.5, projectileSpeed:200, wifeAccel:false },
+  hard:      { id:'hard',      name:'Hard',      emoji:'🔥', battery:60,  lives:2, missionTime:180, wifeSpeed:115, throwRate:2, obstacleCount:2, batteryDrain:2.0, projectileSpeed:240, wifeAccel:false },
+  impossible:{ id:'impossible',name:'Impossible',emoji:'💀', battery:40,  lives:1, missionTime:120, wifeSpeed:140, throwRate:1, obstacleCount:3, batteryDrain:3.0, projectileSpeed:280, wifeAccel:true }
+};
+const DIFF_ORDER = ['easy','normal','hard','impossible'];
+
+// ============================================================
+// ACHIEVEMENTS definitions
+// ============================================================
+const ACHIEVEMENT_DEFS = [
+  { id:'pizza_hero',    icon:'🏅', name:'Pizza Hero',     desc:'Deliver food successfully.' },
+  { id:'ninja_pilot',   icon:'🥷', name:'Ninja Pilot',    desc:'Complete without taking damage.' },
+  { id:'battery_saver', icon:'🔋', name:'Battery Saver',  desc:'Finish with over 80% battery.' },
+  { id:'speed_runner',  icon:'⚡', name:'Speed Runner',   desc:'Finish under 60 seconds.' },
+  { id:'slipper_dodger',icon:'👟', name:'Slipper Dodger', desc:'Avoid 20 flying slippers.' },
+  { id:'shield_master', icon:'🛡', name:'Shield Master',  desc:'Use three shields.' },
+  { id:'house_explorer',icon:'🏠', name:'House Explorer', desc:'Visit every room.' },
+  { id:'drone_expert',  icon:'🤖', name:'Drone Expert',   desc:'Complete all difficulties.' }
+];
+
+// ============================================================
+// GAME VARIABLES
+// ============================================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+
+let gameState = 'menu'; // menu, playing, won, lost
+let selectedDifficulty = 'normal';
+let currentDiff = DIFFICULTIES.normal;
+let keys = {};
+let lastTime = 0;
+let missionTime = 0;
+let missionTimeLimit = 240;
+let score = 0;
+let screenShake = 0;
+let totalDistance = 0;
+let objectsDodged = 0;
+let slippersDodged = 0;
+let shieldsUsed = 0;
+let damageTaken = 0;
+let roomsVisited = new Set();
+let powerupsCollected = 0;
+let sessionAchievements = [];
+
+// Player drone
+const drone = {
+  x:80, y:520, radius:18, speed:180, boostSpeed:340,
+  vx:0, vy:0, battery:100, lives:3,
+  boostActive:false, boostTimer:0, boostCooldown:0,
+  floatPhase:0, propAngle:0, lightBlink:0,
+  shield:false, shieldTimer:0,
+  invincible:false, invincibleTimer:0,
+  magnet:false, magnetTimer:0,
+  slowMo:false, slowMoTimer:0,
+  detectionRadius:70
+};
+
+// Ben (delivery target)
+const ben = { x:780, y:100, radius:22, wavePhase:0, jumpPhase:0, speech:'', speechTimer:0, celebrating:false };
+const benQuotes = ['Hurry!','I\'m starving!','Pizza please!','I hear her coming!'];
+
+// Wife (final boss)
+const wife = {
+  x:450, y:300, radius:24, speed:85, baseSpeed:85,
+  patrolAngle:0, patrolCenter:{x:450,y:300}, patrolRadius:130,
+  chaseRange:220, speech:'', speechTimer:0, throwTimer:0,
+  accelTimer:0, slowMo:false, slowMoTimer:0
+};
+const wifeQuotes = ['No supper!','Go to sleep!','I warned you!','Not in MY house!'];
+
+// Projectiles, collectibles, particles
+let projectiles = [], collectibles = [], particles = [], confetti = [];
+const projectileTypes = ['slipper','plate','frying pan','pillow','rolling pin'];
+const projectileIcons = { slipper:'👡', plate:'🍽️', 'frying pan':'🍳', pillow:'🛏️', 'rolling pin':'🥖' };
+
+// Map
+let walls = [], furniture = [], doors = [];
+const deliveryZone = { x:760, y:80, w:80, h:60 };
+const startZone = { x:40, y:480, w:100, h:80 };
+const chargingStation = { x:50, y:490, w:60, h:50 };
+const rooms = [
+  { id:'living',  label:'Living Room',   x:20,  y:20,  w:260, h:200 },
+  { id:'kitchen', label:'Kitchen',       x:292, y:20,  w:308, h:200 },
+  { id:'bedroom', label:'Bedroom',       x:612, y:20,  w:268, h:200 },
+  { id:'dining',  label:'Dining Room',   x:20,  y:232, w:560, h:348 },
+  { id:'hallway', label:'Hallway',       x:580, y:232, w:300, h:348 }
+];
+
+// Weather
+let weather = { type:'sunny', timer:0, lightning:0, windX:0, windY:0 };
+const weatherTypes = ['sunny','rain','wind','fog'];
+
+// Audio
+let audioCtx = null;
+let collectibleSpawnTimer = 5;
+
+// ============================================================
+// LOCAL STORAGE - Statistics, High Scores, Achievements
+// ============================================================
+const STORAGE = {
+  stats: () => JSON.parse(localStorage.getItem('droneStats') || '{"gamesPlayed":0,"gamesWon":0,"highestScore":0,"bestTime":9999,"longestFlight":0,"totalDistance":0,"objectsDodged":0,"powerupsCollected":0,"difficultyWins":{"easy":0,"normal":0,"hard":0,"impossible":0}}'),
+  saveStats: s => localStorage.setItem('droneStats', JSON.stringify(s)),
+  highScores: () => JSON.parse(localStorage.getItem('droneHighScores') || '[]'),
+  saveHighScores: h => localStorage.setItem('droneHighScores', JSON.stringify(h)),
+  achievements: () => JSON.parse(localStorage.getItem('droneAchievements') || '{}'),
+  saveAchievements: a => localStorage.setItem('droneAchievements', JSON.stringify(a)),
+  unlockedDiffs: () => JSON.parse(localStorage.getItem('droneDiffWins') || '[]'),
+  saveUnlockedDiffs: d => localStorage.setItem('droneDiffWins', JSON.stringify(d))
+};
+
+function unlockAchievement(id) {
+  const ach = STORAGE.achievements();
+  if (!ach[id]) { ach[id] = Date.now(); STORAGE.saveAchievements(ach); sessionAchievements.push(id); }
+}
+
+function addHighScore(name, sc, diff, time) {
+  const hs = STORAGE.highScores();
+  hs.push({ name, score:sc, difficulty:diff, time, date:new Date().toLocaleDateString() });
+  hs.sort((a,b) => b.score - a.score);
+  STORAGE.saveHighScores(hs.slice(0,10));
+}
+
+function updateStats(won) {
+  const s = STORAGE.stats();
+  s.gamesPlayed++;
+  if (won) s.gamesWon++;
+  s.highestScore = Math.max(s.highestScore, score);
+  if (won) s.bestTime = Math.min(s.bestTime, missionTime);
+  s.longestFlight = Math.max(s.longestFlight, missionTime);
+  s.totalDistance += totalDistance;
+  s.objectsDodged += objectsDodged;
+  s.powerupsCollected += powerupsCollected;
+  if (won) s.difficultyWins[currentDiff.id] = (s.difficultyWins[currentDiff.id]||0)+1;
+  STORAGE.saveStats(s);
+  if (won) {
+    const uw = STORAGE.unlockedDiffs();
+    if (!uw.includes(currentDiff.id)) { uw.push(currentDiff.id); STORAGE.saveUnlockedDiffs(uw); }
+  }
+}
+
+// ============================================================
+// AUDIO - Generated with Web Audio API
+// ============================================================
+function initAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+function playTone(freq, dur, type='sine', vol=0.12) {
+  if (!audioCtx) return;
+  const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+  o.type=type; o.frequency.value=freq;
+  g.gain.setValueAtTime(vol, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime+dur);
+  o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime+dur);
+}
+function playBuzz() {
+  if (!audioCtx) return;
+  const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+  o.type='sawtooth'; o.frequency.value=80+Math.random()*20; g.gain.value=0.03;
+  o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime+0.05);
+}
+function playClick() { playTone(500,0.08,'square',0.08); }
+function playThrow() { playTone(300,0.15,'square',0.1); playTone(150,0.2,'sawtooth',0.08); }
+function playHit() { playTone(100,0.3,'sawtooth',0.2); playTone(60,0.4,'square',0.15); }
+function playExplosion() { for(let i=0;i<5;i++) setTimeout(()=>playTone(80+Math.random()*200,0.1,'sawtooth',0.12),i*30); }
+function playCollect() { playTone(600,0.1,'sine',0.12); setTimeout(()=>playTone(800,0.1,'sine',0.12),80); }
+function playWin() { [523,659,784,1047].forEach((f,i)=>setTimeout(()=>playTone(f,0.3,'sine',0.15),i*150)); }
+function playLose() { [400,350,300,200].forEach((f,i)=>setTimeout(()=>playTone(f,0.4,'sawtooth',0.12),i*200)); }
+
+// ============================================================
+// MAP SETUP
+// ============================================================
+function buildMap() {
+  walls=[]; furniture=[]; doors=[];
+  walls.push({x:0,y:0,w:W,h:20},{x:0,y:H-20,w:W,h:20},{x:0,y:0,w:20,h:H},{x:W-20,y:0,w:20,h:H});
+  walls.push({x:280,y:20,w:12,h:205},{x:280,y:295,w:12,h:285});
+  walls.push({x:20,y:220,w:275,h:12},{x:395,y:220,w:265,h:12},{x:755,y:220,w:125,h:12});
+  doors.push({x:300,y:218,w:90,h:16,label:'Hall'});
+  walls.push({x:600,y:20,w:12,h:65},{x:600,y:180,w:12,h:40});
+  doors.push({x:598,y:90,w:16,h:85,label:'Bedroom'},{x:655,y:218,w:90,h:16,label:'Bedroom'});
+  furniture.push({x:50,y:80,w:120,h:50,type:'sofa',label:'Sofa'});
+  furniture.push({x:130,y:360,w:90,h:60,type:'table',label:'Dining Table'});
+  furniture.push({x:320,y:40,w:80,h:40,type:'counter',label:'Kitchen Island'});
+  furniture.push({x:420,y:40,w:60,h:40,type:'counter',label:''});
+  furniture.push({x:460,y:310,w:60,h:45,type:'counter',label:''});
+  furniture.push({x:720,y:310,w:80,h:100,type:'bed',label:''});
+  furniture.push({x:820,y:310,w:35,h:70,type:'shelf',label:''});
+  furniture.push({x:100,y:300,w:55,h:35,type:'table',label:''});
+  furniture.push({x:200,y:290,w:45,h:28,type:'tv',label:''});
+  furniture.push({x:240,y:50,w:25,h:25,type:'plant',label:''});
+  furniture.push({x:520,y:480,w:25,h:25,type:'plant',label:''});
+  furniture.push({x:780,y:480,w:25,h:25,type:'plant',label:''});
+  furniture.push({x:340,y:520,w:25,h:25,type:'plant',label:''});
+  const extra = [
+    {x:400,y:400,w:40,h:40,type:'chair'},{x:200,y:400,w:40,h:40,type:'chair'},
+    {x:600,y:400,w:50,h:30,type:'table'},{x:150,y:150,w:30,h:30,type:'plant'},
+    {x:480,y:150,w:40,h:40,type:'chair'}
+  ];
+  for (let i=0; i<currentDiff.obstacleCount && i<extra.length; i++) furniture.push(extra[i]);
+}
+
+// ============================================================
+// PHYSICS & COLLISION DETECTION
+// ============================================================
+function circleRectCollision(cx,cy,cr,rx,ry,rw,rh) {
+  const cx2=Math.max(rx,Math.min(cx,rx+rw)), cy2=Math.max(ry,Math.min(cy,ry+rh));
+  const dx=cx-cx2, dy=cy-cy2;
+  return dx*dx+dy*dy < cr*cr;
+}
+function resolveWallCollision(entity) {
+  for (const obs of [...walls,...furniture]) {
+    if (circleRectCollision(entity.x,entity.y,entity.radius,obs.x,obs.y,obs.w,obs.h)) {
+      const cx2=Math.max(obs.x,Math.min(entity.x,obs.x+obs.w));
+      const cy2=Math.max(obs.y,Math.min(entity.y,obs.y+obs.h));
+      const dx=entity.x-cx2, dy=entity.y-cy2;
+      const dist=Math.sqrt(dx*dx+dy*dy)||0.001;
+      const overlap=entity.radius-dist;
+      entity.x+=(dx/dist)*overlap; entity.y+=(dy/dist)*overlap;
+    }
+  }
+  entity.x=Math.max(entity.radius+20,Math.min(W-entity.radius-20,entity.x));
+  entity.y=Math.max(entity.radius+20,Math.min(H-entity.radius-20,entity.y));
+}
+function dist(a,b) { return Math.sqrt((a.x-b.x)**2+(a.y-b.y)**2); }
+function inZone(e,z) { return e.x>z.x&&e.x<z.x+z.w&&e.y>z.y&&e.y<z.y+z.h; }
+
+// ============================================================
+// PLAYER
+// ============================================================
+function updateDrone(dt) {
+  let speed = drone.boostActive ? drone.boostSpeed : drone.speed;
+  drone.vx=0; drone.vy=0;
+  if (keys['ArrowUp']||keys['w']) drone.vy=-speed;
+  if (keys['ArrowDown']||keys['s']) drone.vy=speed;
+  if (keys['ArrowLeft']||keys['a']) drone.vx=-speed;
+  if (keys['ArrowRight']||keys['d']) drone.vx=speed;
+  if (drone.vx&&drone.vy) { drone.vx*=0.707; drone.vy*=0.707; }
+  // Wind effect
+  drone.x += (drone.vx + weather.windX) * dt;
+  drone.y += (drone.vy + weather.windY) * dt;
+  totalDistance += Math.sqrt(drone.vx**2+drone.vy**2)*dt;
+  resolveWallCollision(drone);
+  // Track rooms visited
+  for (const r of rooms) {
+    if (drone.x>r.x&&drone.x<r.x+r.w&&drone.y>r.y&&drone.y<r.y+r.h) roomsVisited.add(r.id);
+  }
+  if (keys[' ']&&drone.boostCooldown<=0&&!drone.boostActive) {
+    drone.boostActive=true; drone.boostTimer=2; drone.boostCooldown=5;
+  }
+  if (drone.boostActive) { drone.boostTimer-=dt; if (drone.boostTimer<=0) drone.boostActive=false; }
+  if (drone.boostCooldown>0) drone.boostCooldown-=dt;
+  if (drone.shield) { drone.shieldTimer-=dt; if (drone.shieldTimer<=0) drone.shield=false; }
+  if (drone.magnet) { drone.magnetTimer-=dt; if (drone.magnetTimer<=0) drone.magnet=false; }
+  if (drone.invincible) { drone.invincibleTimer-=dt; if (drone.invincibleTimer<=0) drone.invincible=false; }
+  drone.battery -= currentDiff.batteryDrain * dt * (drone.boostActive?1.5:1);
+  if (drone.battery<=0) { drone.battery=0; endGame(false,'Battery Empty!'); return; }
+  if (dist(drone,{x:chargingStation.x+30,y:chargingStation.y+25})<50)
+    drone.battery=Math.min(100,drone.battery+10*dt);
+  drone.floatPhase+=dt*3; drone.propAngle+=dt*20; drone.lightBlink+=dt*5;
+  if (Math.random()<0.04) playBuzz();
+  // Collect power-ups (magnet extends range)
+  const grabR = drone.magnet ? drone.radius+60 : drone.radius+14;
+  for (let i=collectibles.length-1;i>=0;i--) {
+    const c=collectibles[i];
+    if (drone.magnet && dist(drone,c)<80) {
+      const a=Math.atan2(drone.y-c.y,drone.x-c.x);
+      c.x+=Math.cos(a)*200*dt; c.y+=Math.sin(a)*200*dt;
+    }
+    if (dist(drone,c)<grabR) {
+      applyPowerUp(c.type); collectibles.splice(i,1);
+    }
+  }
+  if (inZone(drone,deliveryZone)) endGame(true);
+}
+
+function applyPowerUp(type) {
+  playCollect(); powerupsCollected++; score+=100;
+  switch(type) {
+    case 'battery': drone.battery=Math.min(100,drone.battery+25); score+=50; break;
+    case 'shield': drone.shield=true; drone.shieldTimer=10; shieldsUsed++; break;
+    case 'boost': drone.boostCooldown=0; drone.boostActive=true; drone.boostTimer=2; break;
+    case 'magnet': drone.magnet=true; drone.magnetTimer=8; break;
+    case 'slowmo': wife.slowMo=true; wife.slowMoTimer=8; break;
+    case 'life': drone.lives=Math.min(5,drone.lives+1); break;
+  }
+}
+
+// ============================================================
+// ENEMY AI (Wife Boss)
+// ============================================================
+function updateWife(dt) {
+  if (wife.slowMoTimer>0) { wife.slowMoTimer-=dt; if (wife.slowMoTimer<=0) wife.slowMo=false; }
+  const wm = wife.slowMo ? 0.35 : 1;
+  wife.speechTimer-=dt;
+  if (wife.speechTimer<=0) {
+    wife.speech=wifeQuotes[Math.floor(Math.random()*wifeQuotes.length)];
+    wife.speechTimer=4+Math.random()*3;
+  }
+  // Wife accelerates every 30s on Impossible
+  if (currentDiff.wifeAccel) {
+    wife.accelTimer+=dt;
+    if (wife.accelTimer>=30) { wife.accelTimer=0; wife.speed+=15; }
+  }
+  const dToDrone=dist(wife,drone);
+  const spd=wife.speed*wm;
+  if (dToDrone<wife.chaseRange) {
+    const a=Math.atan2(drone.y-wife.y,drone.x-wife.x);
+    wife.x+=Math.cos(a)*spd*dt; wife.y+=Math.sin(a)*spd*dt;
+  } else {
+    wife.patrolAngle+=dt*0.7;
+    wife.x=wife.patrolCenter.x+Math.cos(wife.patrolAngle)*wife.patrolRadius;
+    wife.y=wife.patrolCenter.y+Math.sin(wife.patrolAngle)*wife.patrolRadius*0.7;
+  }
+  resolveWallCollision(wife);
+  wife.throwTimer-=dt;
+  if (wife.throwTimer<=0&&dToDrone<380) {
+    throwObject(); wife.throwTimer=currentDiff.throwRate+Math.random()*1.5;
+  }
+}
+
+function throwObject() {
+  playThrow();
+  const type=projectileTypes[Math.floor(Math.random()*projectileTypes.length)];
+  const a=Math.atan2(drone.y-wife.y,drone.x-wife.x);
+  const spd=currentDiff.projectileSpeed+Math.random()*40;
+  projectiles.push({x:wife.x,y:wife.y,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd,radius:12,type,spin:Math.random()*10,bounce:0});
+}
+
+function updateProjectiles(dt) {
+  for (let i=projectiles.length-1;i>=0;i--) {
+    const p=projectiles[i];
+    p.x+=p.vx*dt; p.y+=p.vy*dt; p.spin+=dt*8;
+    // Slight bounce on walls
+    if (p.x<30||p.x>W-30) { p.vx*=-0.5; p.bounce++; }
+    if (p.y<30||p.y>H-30) { p.vy*=-0.5; p.bounce++; }
+    if (dist(p,drone)<drone.radius+p.radius&&!drone.invincible) {
+      if (drone.shield) {
+        drone.shield=false; drone.shieldTimer=0; playHit();
+        createExplosion(p.x,p.y,'#58a6ff',8); screenShake=0.3;
+      } else {
+        drone.lives--; damageTaken++; drone.invincible=true; drone.invincibleTimer=1.5;
+        playHit(); playExplosion(); screenShake=0.5;
+        createExplosion(drone.x,drone.y,'#ff6b6b',15);
+        score=Math.max(0,score-50);
+        if (drone.lives<=0) endGame(false,'Hit Too Many Times!');
+      }
+      projectiles.splice(i,1); continue;
+    }
+    if (p.x<-30||p.x>W+30||p.y<-30||p.y>H+30||p.bounce>2) {
+      if (p.type==='slipper') slippersDodged++;
+      objectsDodged++; score+=5; projectiles.splice(i,1);
+    }
+  }
+}
+
+// ============================================================
+// BEN
+// ============================================================
+function updateBen(dt) {
+  ben.wavePhase+=dt*4; ben.jumpPhase+=dt*2;
+  ben.speechTimer-=dt;
+  if (ben.speechTimer<=0&&!ben.celebrating) {
+    ben.speech=benQuotes[Math.floor(Math.random()*benQuotes.length)];
+    ben.speechTimer=3+Math.random()*2;
+  }
+}
+
+// ============================================================
+// POWER-UPS
+// ============================================================
+function spawnCollectible() {
+  const types=['battery','battery','shield','boost','magnet','slowmo','life'];
+  const type=types[Math.floor(Math.random()*types.length)];
+  let x,y,att=0;
+  do { x=60+Math.random()*(W-120); y=60+Math.random()*(H-120); att++; }
+  while(att<30&&[...walls,...furniture].some(o=>circleRectCollision(x,y,15,o.x,o.y,o.w,o.h)));
+  collectibles.push({x,y,type,radius:14,glow:Math.random()*6.28,bob:Math.random()*6.28});
+}
+function updateCollectibles(dt) {
+  collectibleSpawnTimer-=dt;
+  if (collectibleSpawnTimer<=0) { spawnCollectible(); collectibleSpawnTimer=7+Math.random()*5; }
+  collectibles.forEach(c=>{ c.glow+=dt*3; c.bob+=dt*2; });
+}
+const powerUpIcons={battery:'🔋',shield:'🛡️',boost:'⚡',magnet:'🧲',slowmo:'🕐',life:'❤️'};
+
+// ============================================================
+// WEATHER SYSTEM
+// ============================================================
+function updateWeather(dt) {
+  weather.timer-=dt;
+  if (weather.timer<=0) {
+    weather.type=weatherTypes[Math.floor(Math.random()*weatherTypes.length)];
+    weather.timer=30+Math.random()*40;
+    weather.windX=0; weather.windY=0;
+    if (weather.type==='wind') {
+      weather.windX=(Math.random()-0.5)*80; weather.windY=(Math.random()-0.5)*40;
+    }
+    if (weather.type==='rain') weather.lightning=Math.random()*5;
+  }
+  if (weather.type==='rain'&&Math.random()<0.01) weather.lightning=0.15;
+  if (weather.lightning>0) weather.lightning-=dt;
+}
+
+// ============================================================
+// PARTICLES & ANIMATION
+// ============================================================
+function createExplosion(x,y,color,count) {
+  for(let i=0;i<count;i++) {
+    const a=Math.random()*6.28, s=50+Math.random()*150;
+    particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:0.5+Math.random()*0.5,color,size:3+Math.random()*4});
+  }
+}
+function createConfetti() {
+  const cols=['#ff6b6b','#ffd93d','#6bcb77','#4d96ff','#ff6bf0','#fff'];
+  for(let i=0;i<80;i++) confetti.push({
+    x:Math.random()*W,y:-10-Math.random()*100,
+    vx:(Math.random()-0.5)*100,vy:80+Math.random()*120,
+    color:cols[Math.floor(Math.random()*cols.length)],
+    size:5+Math.random()*6,rot:Math.random()*6.28,rotSpeed:(Math.random()-0.5)*10
+  });
+}
+function updateParticles(dt) {
+  particles.forEach((p,i)=>{ p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=200*dt; p.life-=dt; if(p.life<=0)particles.splice(i,1); });
+  confetti.forEach((c,i)=>{ c.x+=c.vx*dt; c.y+=c.vy*dt; c.rot+=c.rotSpeed*dt; if(c.y>H+20)confetti.splice(i,1); });
+  if (screenShake>0) screenShake-=dt;
+}
+
+// ============================================================
+// IoT DASHBOARD
+// ============================================================
+function updateDashboard() {
+  const bEl=document.getElementById('dashBattery');
+  bEl.textContent=Math.round(drone.battery)+'%';
+  bEl.className='dash-value '+(drone.battery>50?'good':drone.battery>20?'warn':'bad');
+  document.getElementById('batteryBar').style.width=drone.battery+'%';
+  const bh=document.getElementById('dashBatteryHealth');
+  const bhTxt=drone.battery>80?'Optimal':drone.battery>50?'Good':drone.battery>20?'Low':'Critical';
+  bh.textContent=bhTxt; bh.className='dash-value '+(drone.battery>50?'good':drone.battery>20?'warn':'bad');
+  document.getElementById('dashLives').textContent='❤️'.repeat(drone.lives)+'🖤'.repeat(Math.max(0,5-drone.lives));
+  document.getElementById('dashDiff').textContent=currentDiff.emoji+' '+currentDiff.name;
+  document.getElementById('dashScore').textContent=score;
+  const remaining=Math.max(0,missionTimeLimit-missionTime);
+  const mins=Math.floor(remaining/60), secs=Math.floor(remaining%60);
+  document.getElementById('dashTime').textContent=String(mins).padStart(2,'0')+':'+String(secs).padStart(2,'0');
+  document.getElementById('dashGpsX').textContent=Math.round(drone.x*1.4+100);
+  document.getElementById('dashGpsY').textContent=Math.round(drone.y*1.2+80);
+  document.getElementById('dashAlt').textContent=Math.round(18+Math.sin(drone.floatPhase)*2);
+  const spd=Math.round(Math.sqrt(drone.vx**2+drone.vy**2)*3.6);
+  document.getElementById('dashSpeed').textContent=spd+' km/h';
+  const baseDist=dist(drone,{x:chargingStation.x+30,y:chargingStation.y+25});
+  const sigEl=document.getElementById('dashSignal');
+  let sig,sigC;
+  if(baseDist<120){sig='Excellent';sigC='good';}else if(baseDist<300){sig='Good';sigC='good';}
+  else if(baseDist<500){sig='Fair';sigC='warn';}else{sig='Weak';sigC='bad';}
+  sigEl.textContent=sig; sigEl.className='dash-value '+sigC;
+  let nearest=null,nd=Infinity;
+  projectiles.forEach(p=>{const d=dist(drone,p);if(d<nd){nd=d;nearest=p;}});
+  const obsEl=document.getElementById('dashObstacle');
+  if(nearest&&nd<drone.detectionRadius){
+    obsEl.textContent='Flying '+nearest.type; obsEl.className='dash-value bad';
+    document.getElementById('dashThreat').textContent=nearest.type; document.getElementById('dashThreat').className='dash-value bad';
+  } else {
+    obsEl.textContent='Clear'; obsEl.className='dash-value good';
+    document.getElementById('dashThreat').textContent='None'; document.getElementById('dashThreat').className='dash-value good';
+  }
+  const wifeDist=dist(drone,wife);
+  const camEl=document.getElementById('dashCamera');
+  const fogPenalty=weather.type==='fog'?80:0;
+  if(wifeDist<150-fogPenalty){camEl.textContent='Wife Detected';camEl.className='dash-value bad';}
+  else if(wifeDist<250-fogPenalty){camEl.textContent='Movement Detected';camEl.className='dash-value warn';}
+  else{camEl.textContent='Scanning...';camEl.className='dash-value good';}
+  document.getElementById('dashMission').textContent=gameState==='won'?'Delivered!':'Deliver Pizza';
+  const wIcons={sunny:'☀️ Sunny',rain:'🌧️ Rain',wind:'💨 Wind',fog:'🌫️ Fog'};
+  document.getElementById('dashWeather').textContent=wIcons[weather.type]||'Clear';
+}
+
+// ============================================================
+// DRAWING ENGINE
+// ============================================================
+function drawMap() {
+  ctx.fillStyle='#c4a882'; ctx.fillRect(20,20,260,200);
+  ctx.fillStyle='#d4c4a8'; ctx.fillRect(292,20,308,200);
+  ctx.fillStyle='#b8956a'; ctx.fillRect(20,232,560,348);
+  ctx.fillStyle='#a8c4d4'; ctx.fillRect(612,20,268,200);
+  ctx.fillStyle='#c8b896'; ctx.fillRect(580,232,300,348);
+  ctx.fillStyle='rgba(0,0,0,0.2)'; ctx.font='bold 13px Segoe UI';
+  ctx.fillText('Living Room',80,48); ctx.fillText('Kitchen',400,48);
+  ctx.fillText('Bedroom',680,48); ctx.fillText('Dining Room',200,258);
+  ctx.fillText('Hallway',680,380);
+  ctx.fillStyle='#5c4033';
+  walls.forEach(w=>{ctx.fillRect(w.x,w.y,w.w,w.h);ctx.strokeStyle='#3e2a1e';ctx.lineWidth=2;ctx.strokeRect(w.x,w.y,w.w,w.h);});
+  doors.forEach(d=>{
+    ctx.fillStyle='rgba(255,255,255,0.12)';ctx.fillRect(d.x,d.y,d.w,d.h);
+    ctx.strokeStyle='#ffd93d';ctx.setLineDash([4,3]);ctx.strokeRect(d.x,d.y,d.w,d.h);ctx.setLineDash([]);
+    if(d.label){ctx.fillStyle='#ffd93d';ctx.font='9px Segoe UI';ctx.textAlign='center';
+    ctx.fillText('🚪 '+d.label,d.x+d.w/2,d.y+d.h/2+3);ctx.textAlign='left';}
+  });
+  ctx.fillStyle='rgba(255,255,255,0.12)';ctx.fillRect(278,232,16,58);
+  ctx.strokeStyle='#ffd93d';ctx.setLineDash([4,3]);ctx.strokeRect(278,232,16,58);ctx.setLineDash([]);
+  ctx.fillStyle='#87ceeb'; ctx.fillRect(22,100,8,40); ctx.fillRect(870,100,8,40);
+  furniture.forEach(f=>drawFurniture(f));
+  drawZone(startZone,'#3fb950','LAUNCH PAD');
+  drawZone(deliveryZone,'#ffd93d','DELIVERY ZONE');
+  drawChargingStation();
+  // Carpet in living room
+  ctx.fillStyle='rgba(139,90,43,0.3)';ctx.fillRect(60,120,180,80);
+}
+
+function drawFurniture(f) {
+  switch(f.type) {
+    case 'sofa': ctx.fillStyle='#4a6741';ctx.fillRect(f.x,f.y,f.w,f.h);
+      ctx.fillStyle='#5c7a52';ctx.fillRect(f.x+5,f.y+5,f.w-10,f.h-15); break;
+    case 'table': ctx.fillStyle='#8B6914';ctx.fillRect(f.x,f.y,f.w,f.h);
+      ctx.fillStyle='#a67c00';ctx.fillRect(f.x+3,f.y+3,f.w-6,f.h-6); break;
+    case 'counter': ctx.fillStyle='#888';ctx.fillRect(f.x,f.y,f.w,f.h);
+      ctx.fillStyle='#aaa';ctx.fillRect(f.x+2,f.y+2,f.w-4,f.h-8); break;
+    case 'bed': ctx.fillStyle='#6a5acd';ctx.fillRect(f.x,f.y,f.w,f.h);
+      ctx.fillStyle='#fff';ctx.fillRect(f.x+5,f.y+5,f.w-10,f.h-20); break;
+    case 'shelf': ctx.fillStyle='#654321';ctx.fillRect(f.x,f.y,f.w,f.h); break;
+    case 'tv': ctx.fillStyle='#333';ctx.fillRect(f.x,f.y,f.w,f.h);
+      ctx.fillStyle='#555';ctx.fillRect(f.x+5,f.y+3,f.w-10,f.h-8); break;
+    case 'plant': ctx.fillStyle='#2d5016';ctx.beginPath();ctx.arc(f.x+f.w/2,f.y+f.h/2,f.w/2,0,6.28);ctx.fill();
+      ctx.fillStyle='#3a6b1e';ctx.beginPath();ctx.arc(f.x+f.w/2,f.y+f.h/2-3,f.w/3,0,6.28);ctx.fill(); break;
+    case 'chair': ctx.fillStyle='#8B4513';ctx.fillRect(f.x,f.y,f.w,f.h); break;
+  }
+}
+function drawZone(z,color,label) {
+  ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash([6,4]);ctx.strokeRect(z.x,z.y,z.w,z.h);ctx.setLineDash([]);
+  ctx.fillStyle=color+'33';ctx.fillRect(z.x,z.y,z.w,z.h);
+  ctx.fillStyle=color;ctx.font='bold 10px Segoe UI';ctx.textAlign='center';
+  ctx.fillText(label,z.x+z.w/2,z.y+z.h/2+4);ctx.textAlign='left';
+}
+function drawChargingStation() {
+  const cs=chargingStation;
+  ctx.fillStyle='#21262d';ctx.fillRect(cs.x,cs.y,cs.w,cs.h);
+  ctx.strokeStyle='#3fb950';ctx.lineWidth=2;ctx.strokeRect(cs.x,cs.y,cs.w,cs.h);
+  ctx.fillStyle='#3fb950';ctx.font='16px Segoe UI';ctx.textAlign='center';
+  ctx.fillText('⚡',cs.x+cs.w/2,cs.y+cs.h/2+6);
+  ctx.font='8px Segoe UI';ctx.fillText('CHARGING STATION',cs.x+cs.w/2,cs.y+cs.h-3);ctx.textAlign='left';
+}
+
+function drawDrone() {
+  const x=drone.x, y=drone.y+Math.sin(drone.floatPhase)*3;
+  const inv=drone.invincible&&Math.floor(drone.invincibleTimer*8)%2;
+  ctx.save(); ctx.translate(x,y);
+  if(inv) ctx.globalAlpha=0.4;
+  // Shadow
+  ctx.fillStyle='rgba(0,0,0,0.2)';ctx.beginPath();ctx.ellipse(0,22,14,5,0,0,6.28);ctx.fill();
+  if(drone.shield){ctx.strokeStyle='rgba(88,166,255,0.6)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,28,0,6.28);ctx.stroke();}
+  if(drone.magnet){ctx.strokeStyle='rgba(255,217,61,0.4)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,45,0,6.28);ctx.stroke();}
+  const arms=[[-22,-22],[22,-22],[-22,22],[22,22]];
+  ctx.strokeStyle='#555';ctx.lineWidth=3;
+  arms.forEach(([ax,ay])=>{ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(ax,ay);ctx.stroke();});
+  ctx.fillStyle='#888';
+  arms.forEach(([ax,ay])=>{ctx.save();ctx.translate(ax,ay);ctx.rotate(drone.propAngle);
+    ctx.fillRect(-10,-2,20,4);ctx.fillRect(-2,-10,4,20);ctx.restore();});
+  ctx.fillStyle='#4d96ff';ctx.beginPath();ctx.ellipse(0,0,16,12,0,0,6.28);ctx.fill();
+  ctx.strokeStyle='#2a6cb8';ctx.lineWidth=2;ctx.stroke();
+  const blink=Math.sin(drone.lightBlink)>0;
+  ctx.fillStyle=blink?'#ff0000':'#660000';ctx.beginPath();ctx.arc(-6,-4,3,0,6.28);ctx.fill();
+  ctx.fillStyle=blink?'#00ff00':'#006600';ctx.beginPath();ctx.arc(6,-4,3,0,6.28);ctx.fill();
+  ctx.fillStyle='#ffd93d';ctx.fillRect(-8,8,16,12);ctx.strokeStyle='#c4a020';ctx.strokeRect(-8,8,16,12);
+  ctx.font='8px Segoe UI';ctx.textAlign='center';ctx.fillText('🍕🍪',0,18);
+  if(drone.boostActive){ctx.fillStyle='#ff6b35';ctx.beginPath();ctx.moveTo(-4,22);ctx.lineTo(0,30+Math.random()*5);ctx.lineTo(4,22);ctx.fill();}
+  ctx.restore();
+}
+
+function drawBen() {
+  const x=ben.x, y=ben.y, wave=Math.sin(ben.wavePhase)*8, jump=ben.celebrating?Math.sin(ben.jumpPhase)*10:0;
+  ctx.save(); ctx.translate(x,y-jump);
+  ctx.fillStyle='#4a90d9';ctx.fillRect(-12,-5,24,30);
+  ctx.fillStyle='#ffdbac';ctx.beginPath();ctx.arc(0,-15,14,0,6.28);ctx.fill();
+  ctx.fillStyle='#4a3728';ctx.beginPath();ctx.arc(0,-20,12,3.14,0);ctx.fill();
+  ctx.fillStyle='#333';ctx.beginPath();ctx.arc(-5,-15,2,0,6.28);ctx.arc(5,-15,2,0,6.28);ctx.fill();
+  ctx.strokeStyle='#333';ctx.lineWidth=1.5;ctx.beginPath();
+  if(ben.celebrating)ctx.arc(0,-10,6,0.1,3.04);else ctx.arc(0,-12,4,0.2,2.94);ctx.stroke();
+  ctx.strokeStyle='#ffdbac';ctx.lineWidth=4;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(-12,0);ctx.lineTo(-20,-10+wave);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(12,0);ctx.lineTo(20,-10-wave);ctx.stroke();
+  ctx.strokeStyle='#333';ctx.lineWidth=4;
+  ctx.beginPath();ctx.moveTo(-6,25);ctx.lineTo(-8,38);ctx.moveTo(6,25);ctx.lineTo(8,38);ctx.stroke();
+  if(ben.celebrating){ctx.font='20px Segoe UI';ctx.textAlign='center';ctx.fillText('🎉',-20,-35);ctx.fillText('👍',20,-35);}
+  ctx.restore();
+  if(ben.speech) drawSpeechBubble(x,y-45,ben.speech,'#fff8dc');
+}
+
+function drawWife() {
+  const x=wife.x, y=wife.y;
+  ctx.save(); ctx.translate(x,y);
+  ctx.fillStyle='#e74c8c';ctx.beginPath();ctx.moveTo(0,-20);ctx.lineTo(-18,30);ctx.lineTo(18,30);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#ffdbac';ctx.beginPath();ctx.arc(0,-22,14,0,6.28);ctx.fill();
+  ctx.fillStyle='#2c1810';ctx.beginPath();ctx.arc(0,-30,8,0,6.28);ctx.fill();
+  ctx.beginPath();ctx.arc(-10,-26,6,0,6.28);ctx.arc(10,-26,6,0,6.28);ctx.fill();
+  ctx.strokeStyle='#333';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(-8,-24);ctx.lineTo(-3,-22);ctx.moveTo(8,-24);ctx.lineTo(3,-22);ctx.stroke();
+  ctx.beginPath();ctx.arc(0,-16,5,3.44,-0.3);ctx.stroke();
+  ctx.strokeStyle='#ffdbac';ctx.lineWidth=4;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(-15,0);ctx.lineTo(-25,-15);ctx.moveTo(15,0);ctx.lineTo(28,-10);ctx.stroke();
+  ctx.fillStyle='#ff69b4';ctx.fillRect(24,-18,12,6);
+  ctx.restore();
+  if(wife.speech) drawSpeechBubble(x,y-50,wife.speech,'#ffe0e0');
+}
+
+function drawSpeechBubble(sx,sy,text,bg) {
+  ctx.fillStyle=bg;ctx.strokeStyle='#333';ctx.lineWidth=1.5;ctx.font='11px Segoe UI';
+  const tw=ctx.measureText(text).width+16, th=22, bx=sx-tw/2, by=sy-th;
+  ctx.beginPath();ctx.roundRect?ctx.roundRect(bx,by,tw,th,8):ctx.rect(bx,by,tw,th);ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.moveTo(sx-5,sy);ctx.lineTo(sx,sy-5);ctx.lineTo(sx+5,sy);ctx.fill();
+  ctx.fillStyle='#333';ctx.textAlign='center';ctx.fillText(text,sx,by+15);ctx.textAlign='left';
+}
+
+function drawProjectile(p) {
+  ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.spin);
+  ctx.font='18px Segoe UI';ctx.textAlign='center';
+  ctx.fillText(projectileIcons[p.type]||'❓',0,6); ctx.restore();
+}
+
+function drawCollectible(c) {
+  const bobY=c.y+Math.sin(c.bob)*3, glow=0.5+Math.sin(c.glow)*0.5;
+  ctx.save(); ctx.translate(c.x,bobY);
+  ctx.globalAlpha=glow*0.4;ctx.fillStyle='#58a6ff';ctx.beginPath();ctx.arc(0,0,20,0,6.28);ctx.fill();
+  ctx.globalAlpha=1;ctx.font='20px Segoe UI';ctx.textAlign='center';
+  ctx.fillText(powerUpIcons[c.type]||'⭐',0,7);ctx.restore();
+}
+
+function drawWeather() {
+  if(weather.type==='rain') {
+    ctx.strokeStyle='rgba(150,200,255,0.4)';ctx.lineWidth=1;
+    for(let i=0;i<80;i++){const rx=(i*47+missionTime*200)%W, ry=(i*31+missionTime*300)%H;
+    ctx.beginPath();ctx.moveTo(rx,ry);ctx.lineTo(rx-3,ry+10);ctx.stroke();}
+    ctx.fillStyle='rgba(100,120,150,0.15)';ctx.fillRect(0,0,W,H);
+  }
+  if(weather.type==='fog') { ctx.fillStyle='rgba(200,200,220,0.25)';ctx.fillRect(0,0,W,H); }
+  if(weather.lightning>0) { ctx.fillStyle='rgba(255,255,200,0.3)';ctx.fillRect(0,0,W,H); }
+  if(weather.type==='wind') {
+    ctx.fillStyle='rgba(255,255,255,0.05)';ctx.font='12px Segoe UI';
+    ctx.fillText('💨 Wind',W-70,20);
+  }
+}
+
+function drawParticles() {
+  particles.forEach(p=>{ctx.globalAlpha=p.life;ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,6.28);ctx.fill();});
+  ctx.globalAlpha=1;
+  confetti.forEach(c=>{ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.rot);ctx.fillStyle=c.color;
+    ctx.fillRect(-c.size/2,-c.size/4,c.size,c.size/2);ctx.restore();});
+}
+
+function drawHUD() {
+  ctx.fillStyle='rgba(0,0,0,0.5)';ctx.fillRect(10,H-30,140,20);
+  ctx.fillStyle=drone.boostCooldown>0?'#ffd93d':'#3fb950';ctx.font='11px Segoe UI';
+  ctx.fillText(drone.boostCooldown>0?'Boost: '+drone.boostCooldown.toFixed(1)+'s':'Boost: READY (SPACE)',15,H-16);
+  if(drone.shield){ctx.fillStyle='rgba(88,166,255,0.7)';ctx.font='11px Segoe UI';ctx.fillText('🛡️ SHIELD',W-90,20);}
+  if(drone.magnet){ctx.fillStyle='rgba(255,217,61,0.8)';ctx.fillText('🧲 MAGNET',W-90,36);}
+}
+
+function draw() {
+  const shakeX=screenShake>0?(Math.random()-0.5)*screenShake*20:0;
+  const shakeY=screenShake>0?(Math.random()-0.5)*screenShake*20:0;
+  ctx.save(); ctx.translate(shakeX,shakeY);
+  ctx.clearRect(-10,-10,W+20,H+20);
+  drawMap();
+  drawWeather();
+  collectibles.forEach(drawCollectible);
+  drawBen(); drawWife();
+  projectiles.forEach(drawProjectile);
+  drawDrone();
+  drawParticles();
+  drawHUD();
+  ctx.restore();
+  if(gameState==='won') confetti.forEach(c=>{ctx.save();ctx.translate(c.x,c.y);ctx.rotate(c.rot);
+    ctx.fillStyle=c.color;ctx.fillRect(-c.size/2,-c.size/4,c.size,c.size/2);ctx.restore();});
+}
+
+// ============================================================
+// MENU
+// ============================================================
+function buildMenuBg() {
+  const bg=document.getElementById('menuBg');
+  bg.innerHTML='';
+  for(let i=0;i<60;i++){
+    const s=document.createElement('div');s.className='star';
+    s.style.left=Math.random()*100+'%';s.style.top=Math.random()*100+'%';
+    s.style.animationDelay=Math.random()*2+'s';bg.appendChild(s);
+  }
+  for(let i=0;i<5;i++){
+    const c=document.createElement('div');c.className='cloud';
+    c.style.width=80+Math.random()*60+'px';c.style.height=30+Math.random()*20+'px';
+    c.style.top=10+Math.random()*60+'%';c.style.animationDuration=15+Math.random()*15+'s';
+    c.style.animationDelay=Math.random()*10+'s';bg.appendChild(c);
+  }
+  for(let i=0;i<3;i++){
+    const d=document.createElement('div');d.className='menu-drone';
+    d.textContent='🚁';d.style.animationDelay=i*4+'s';d.style.top=15+i*20+'%';bg.appendChild(d);
+  }
+  for(let i=0;i<6;i++){
+    const p=document.createElement('div');p.className='menu-pizza';
+    p.textContent='🍕';p.style.left=5+i*15+'%';p.style.top=60+Math.random()*30+'%';
+    p.style.animationDelay=i*0.8+'s';bg.appendChild(p);
+  }
+  for(let i=0;i<8;i++){
+    const l=document.createElement('div');l.className='menu-light';
+    l.style.left=Math.random()*100+'%';l.style.top=Math.random()*100+'%';
+    l.style.color=['#ff6b6b','#ffd93d','#58a6ff','#3fb950'][i%4];
+    l.style.animationDelay=Math.random()*2+'s';bg.appendChild(l);
+  }
+}
+
+function showModal(html) {
+  document.getElementById('modalPanel').innerHTML=html;
+  document.getElementById('modalOverlay').classList.remove('hidden');
+}
+function hideModal() { document.getElementById('modalOverlay').classList.add('hidden'); }
+
+function showDifficulty() {
+  let html='<h2>⚙ Difficulty</h2>';
+  DIFF_ORDER.forEach(id=>{
+    const d=DIFFICULTIES[id];
+    const sel=selectedDifficulty===id?' selected':'';
+    html+=`<div class="diff-card${sel}" data-diff="${id}">
+      <h4>${d.emoji} ${d.name}</h4>
+      <span>Battery ${d.battery}% · Lives ${d.lives} · Time ${Math.floor(d.missionTime/60)}min · Wife ${d.wifeSpeed} · Throws every ${d.throwRate}s</span>
+    </div>`;
+  });
+  html+='<button class="modal-btn" id="modalClose">Back</button>';
+  showModal(html);
+  document.querySelectorAll('.diff-card').forEach(el=>{
+    el.addEventListener('click',()=>{ selectedDifficulty=el.dataset.diff; showDifficulty(); });
+  });
+  document.getElementById('modalClose').onclick=()=>{ playClick(); hideModal(); };
+}
+
+function showHowTo() {
+  showModal(`<h2>📖 How To Play</h2>
+    <h3>Controls</h3><ul>
+    <li><strong>Arrow Keys</strong> — Move Drone</li>
+    <li><strong>Space Bar</strong> — Temporary Speed Boost</li></ul>
+    <h3>Avoid</h3><p>Wife · Slippers · Frying Pans · Plates · Pillows · Rolling Pins</p>
+    <h3>Deliver</h3><p>🍕 Pizza · 🍪 Cookies · 🍟 Chips (in the delivery box!)</p>
+    <h3>Collect Power-ups</h3><p>🔋 Battery (+25%) · 🛡️ Shield (10s) · ⚡ Turbo Boost · 🧲 Magnet · 🕐 Slow Motion · ❤️ Extra Life</p>
+    <button class="modal-btn" id="modalClose">Back</button>`);
+  document.getElementById('modalClose').onclick=()=>{ playClick(); hideModal(); };
+}
+
+function showHighScores() {
+  const hs=STORAGE.highScores();
+  let html='<h2>🏆 High Scores</h2>';
+  if(hs.length===0) html+='<p>No scores yet. Play a game!</p>';
+  else {
+    html+='<table class="score-table"><tr><th>#</th><th>Name</th><th>Score</th><th>Diff</th><th>Time</th><th>Date</th></tr>';
+    hs.forEach((h,i)=>{html+=`<tr><td>${i+1}</td><td>${h.name}</td><td>${h.score}</td><td>${h.difficulty}</td><td>${Math.floor(h.time)}s</td><td>${h.date}</td></tr>`;});
+    html+='</table>';
+  }
+  html+='<button class="modal-btn" id="modalClose">Back</button>';
+  showModal(html);
+  document.getElementById('modalClose').onclick=()=>{ playClick(); hideModal(); };
+}
+
+function showAchievements() {
+  const ach=STORAGE.achievements();
+  let html='<h2>🏅 Achievements</h2>';
+  ACHIEVEMENT_DEFS.forEach(a=>{
+    const unlocked=ach[a.id];
+    html+=`<div class="ach-item${unlocked?'':' locked'}"><span class="ach-icon">${a.icon}</span>
+      <div><strong>${a.name}</strong><br><span style="color:#8b949e;font-size:0.8rem">${a.desc}</span>
+      ${unlocked?'<br><span style="color:#3fb950;font-size:0.75rem">Unlocked!</span>':''}</div></div>`;
+  });
+  html+='<button class="modal-btn" id="modalClose">Back</button>';
+  showModal(html);
+  document.getElementById('modalClose').onclick=()=>{ playClick(); hideModal(); };
+}
+
+function showStatistics() {
+  const s=STORAGE.stats();
+  const winRate=s.gamesPlayed?Math.round(s.gamesWon/s.gamesPlayed*100):0;
+  const favDiff=Object.entries(s.difficultyWins||{}).sort((a,b)=>b[1]-a[1])[0];
+  showModal(`<h2>📊 Statistics</h2>
+    <div class="end-stats">
+    <div>Games Played: ${s.gamesPlayed}</div>
+    <div>Games Won: ${s.gamesWon}</div>
+    <div>Win Rate: ${winRate}%</div>
+    <div>Highest Score: ${s.highestScore}</div>
+    <div>Best Time: ${s.bestTime<9999?s.bestTime.toFixed(1)+'s':'—'}</div>
+    <div>Longest Flight: ${s.longestFlight.toFixed(1)}s</div>
+    <div>Total Distance: ${Math.round(s.totalDistance)}</div>
+    <div>Objects Dodged: ${s.objectsDodged}</div>
+    <div>Power-ups Collected: ${s.powerupsCollected}</div>
+    <div>Favourite Difficulty: ${favDiff?favDiff[0]+' ('+favDiff[1]+' wins)':'—'}</div>
+    </div>
+    <button class="modal-btn" id="modalClose">Back</button>`);
+  document.getElementById('modalClose').onclick=()=>{ playClick(); hideModal(); };
+}
+
+function showAbout() {
+  showModal(`<h2>ℹ About</h2>
+    <p><strong>🚁 Ben's Midnight Drone Delivery</strong></p>
+    <p>Can you outsmart the Wife Boss and deliver Ben's midnight supper?</p>
+    <p>Created by <strong>Dave Tng</strong> · Version 1.0</p>
+    <p>Topic: <strong>Internet of Things (IoT)</strong></p>
+    <p style="margin-top:12px;color:#8b949e">An educational browser game for secondary school, polytechnic and adult learners studying IoT concepts through fun gameplay.</p>
+    <button class="modal-btn" id="modalClose">Back</button>`);
+  document.getElementById('modalClose').onclick=()=>{ playClick(); hideModal(); };
+}
+
+function showMainMenu() {
+  gameState='menu';
+  document.getElementById('mainMenu').classList.remove('hidden');
+  document.getElementById('gameScreen').classList.add('hidden');
+  document.getElementById('gameOverlay').classList.add('hidden');
+}
+
+// ============================================================
+// ACHIEVEMENTS check
+// ============================================================
+function checkAchievements(won) {
+  if(!won) return;
+  unlockAchievement('pizza_hero');
+  if(damageTaken===0) unlockAchievement('ninja_pilot');
+  if(drone.battery>80) unlockAchievement('battery_saver');
+  if(missionTime<60) unlockAchievement('speed_runner');
+  if(slippersDodged>=20) unlockAchievement('slipper_dodger');
+  if(shieldsUsed>=3) unlockAchievement('shield_master');
+  if(roomsVisited.size>=5) unlockAchievement('house_explorer');
+  const uw=STORAGE.unlockedDiffs();
+  if(uw.length>=4) unlockAchievement('drone_expert');
+}
+
+// ============================================================
+// EDUCATIONAL SCREEN HTML
+// ============================================================
+function eduScreenHTML() {
+  return `<h3 style="color:#ffd93d;margin-top:16px">What IoT concepts did you learn?</h3>
+    <div class="edu-box"><strong>GPS</strong> — Tracks drone X/Y position in real time on the dashboard.</div>
+    <div class="edu-box"><strong>Battery Monitoring</strong> — Continuous drain simulation with health alerts.</div>
+    <div class="edu-box"><strong>Obstacle Detection</strong> — Sensors detect flying objects approaching the drone.</div>
+    <div class="edu-box"><strong>Camera AI</strong> — Computer vision detects the Wife Boss nearby.</div>
+    <div class="edu-box"><strong>Signal Strength</strong> — Weakens when far from the launch pad/charging station.</div>
+    <div class="edu-box"><strong>Wireless Communication</strong> — Telemetry data sent to the IoT dashboard.</div>
+    <div class="edu-box"><strong>Autonomous Navigation</strong> — Drone navigates rooms avoiding furniture obstacles.</div>
+    <div class="edu-box"><strong>Telemetry Dashboard</strong> — Live display of all sensor data for monitoring.</div>
+    <div class="edu-box"><strong>Sensors</strong> — Altitude, speed, GPS, and proximity sensors simulated.</div>
+    <div class="edu-box"><strong>Artificial Intelligence</strong> — Wife Boss uses patrol & chase AI behaviour.</div>`;
+}
+
+// ============================================================
+// GAME STATE
+// ============================================================
+function resetGame() {
+  currentDiff=DIFFICULTIES[selectedDifficulty];
+  missionTimeLimit=currentDiff.missionTime;
+  drone.x=80; drone.y=520; drone.battery=currentDiff.battery; drone.lives=currentDiff.lives;
+  drone.boostActive=false; drone.boostTimer=0; drone.boostCooldown=0;
+  drone.shield=false; drone.shieldTimer=0; drone.magnet=false; drone.magnetTimer=0;
+  drone.invincible=false; drone.invincibleTimer=0; drone.vx=0; drone.vy=0;
+  wife.x=450; wife.y=300; wife.patrolAngle=0; wife.throwTimer=2;
+  wife.speed=currentDiff.wifeSpeed; wife.baseSpeed=currentDiff.wifeSpeed;
+  wife.slowMo=false; wife.slowMoTimer=0; wife.accelTimer=0;
+  ben.celebrating=false; ben.speech=''; ben.speechTimer=2;
+  projectiles=[]; collectibles=[]; particles=[]; confetti=[];
+  missionTime=0; score=0; screenShake=0; totalDistance=0;
+  objectsDodged=0; slippersDodged=0; shieldsUsed=0; damageTaken=0;
+  roomsVisited=new Set(); powerupsCollected=0; sessionAchievements=[];
+  collectibleSpawnTimer=5;
+  weather={type:'sunny',timer:20,lightning:0,windX:0,windY:0};
+  buildMap();
+}
+
+function startGame() {
+  initAudio(); playClick();
+  resetGame();
+  gameState='playing';
+  document.getElementById('mainMenu').classList.add('hidden');
+  document.getElementById('gameScreen').classList.remove('hidden');
+  document.getElementById('gameOverlay').classList.add('hidden');
+}
+
+function endGame(won, reason) {
+  if(gameState!=='playing') return;
+  gameState=won?'won':'lost';
+  checkAchievements(won);
+  updateStats(won);
+  const overlay=document.getElementById('gameOverlay');
+  overlay.classList.remove('hidden');
+  if(won) {
+    playWin(); ben.celebrating=true; ben.speech='YES! Pizza time!'; createConfetti();
+    score+=Math.round(drone.battery)*10+Math.round((missionTimeLimit-missionTime))*5;
+    score+=drone.lives*200; if(damageTaken===0) score+=500;
+    const name='Player';
+    addHighScore(name,score,currentDiff.name,missionTime);
+    overlay.innerHTML=`<h2 style="color:#3fb950;font-size:1.8rem">🎉 MISSION SUCCESS</h2>
+      <p>Drone lands beside Ben. Ben celebrates with confetti!</p>
+      <div class="end-stats">
+        <div>Final Score: <strong style="color:#ffd93d">${score}</strong></div>
+        <div>Difficulty: ${currentDiff.emoji} ${currentDiff.name}</div>
+        <div>Time: ${missionTime.toFixed(1)}s</div>
+        <div>Battery Left: ${Math.round(drone.battery)}%</div>
+        <div>Distance: ${Math.round(totalDistance)}</div>
+        <div>Objects Dodged: ${objectsDodged}</div>
+        ${sessionAchievements.length?'<div>Achievements: '+sessionAchievements.map(id=>ACHIEVEMENT_DEFS.find(a=>a.id===id)?.icon||'🏅').join(' ')+'</div>':''}
+      </div>
+      ${eduScreenHTML()}
+      <div class="btn-row">
+        <button class="overlay-btn" id="btnPlayAgain">Play Again</button>
+        <button class="overlay-btn secondary" id="btnNextDiff">Next Difficulty</button>
+        <button class="overlay-btn secondary" id="btnMainMenu">Main Menu</button>
+      </div>`;
+  } else {
+    playLose();
+    overlay.innerHTML=`<h2 style="color:#f85149;font-size:1.8rem">💔 MISSION FAILED</h2>
+      <p>${reason||'The Wife Boss Wins!'}</p>
+      <div class="end-stats">
+        <div>Score: ${score}</div>
+        <div>Time: ${missionTime.toFixed(1)}s</div>
+        <div>Objects Dodged: ${objectsDodged}</div>
+        <div>Distance: ${Math.round(totalDistance)}</div>
+      </div>
+      ${eduScreenHTML()}
+      <div class="btn-row">
+        <button class="overlay-btn" id="btnRetry">Retry</button>
+        <button class="overlay-btn secondary" id="btnChangeDiff">Change Difficulty</button>
+        <button class="overlay-btn secondary" id="btnMainMenu">Main Menu</button>
+      </div>`;
+  }
+  document.getElementById('btnMainMenu')?.addEventListener('click',()=>{ playClick(); showMainMenu(); });
+  document.getElementById('btnPlayAgain')?.addEventListener('click',()=>{ playClick(); startGame(); });
+  document.getElementById('btnRetry')?.addEventListener('click',()=>{ playClick(); startGame(); });
+  document.getElementById('btnNextDiff')?.addEventListener('click',()=>{
+    playClick(); const idx=DIFF_ORDER.indexOf(selectedDifficulty);
+    if(idx<DIFF_ORDER.length-1) selectedDifficulty=DIFF_ORDER[idx+1]; startGame();
+  });
+  document.getElementById('btnChangeDiff')?.addEventListener('click',()=>{ playClick(); showMainMenu(); showDifficulty(); });
+}
+
+// ============================================================
+// GAME LOOP
+// ============================================================
+function gameLoop(timestamp) {
+  const dt=Math.min((timestamp-lastTime)/1000,0.05);
+  lastTime=timestamp;
+  if(gameState==='playing') {
+    missionTime+=dt;
+    if(missionTime>=missionTimeLimit) endGame(false,'Time Up!');
+    updateWeather(dt);
+    updateDrone(dt);
+    updateWife(dt);
+    updateProjectiles(dt);
+    updateBen(dt);
+    updateCollectibles(dt);
+    updateParticles(dt);
+    updateDashboard();
+    score+=dt*2;
+    draw();
+    if(gameState==='won') updateParticles(dt);
+  } else if(gameState==='won'||gameState==='lost') {
+    updateParticles(dt); draw();
+  }
+  requestAnimationFrame(gameLoop);
+}
+
+// ============================================================
+// INPUT & INIT
+// ============================================================
+window.addEventListener('keydown',e=>{
+  keys[e.key]=true;
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
+});
+window.addEventListener('keyup',e=>{ keys[e.key]=false; });
+
+document.getElementById('btnStart').addEventListener('click',startGame);
+document.getElementById('btnDifficulty').addEventListener('click',()=>{ initAudio(); playClick(); showDifficulty(); });
+document.getElementById('btnHowTo').addEventListener('click',()=>{ initAudio(); playClick(); showHowTo(); });
+document.getElementById('btnHighScores').addEventListener('click',()=>{ initAudio(); playClick(); showHighScores(); });
+document.getElementById('btnAchievements').addEventListener('click',()=>{ initAudio(); playClick(); showAchievements(); });
+document.getElementById('btnStatistics').addEventListener('click',()=>{ initAudio(); playClick(); showStatistics(); });
+document.getElementById('btnAbout').addEventListener('click',()=>{ initAudio(); playClick(); showAbout(); });
+document.getElementById('btnExit').addEventListener('click',()=>{
+  if(confirm('Exit Ben\'s Midnight Drone Delivery?')) window.close();
+});
+
+buildMenuBg();
+buildMap();
+requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>
